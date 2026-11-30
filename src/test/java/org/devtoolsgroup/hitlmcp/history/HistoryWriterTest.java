@@ -59,7 +59,8 @@ class HistoryWriterTest {
     }
 
     private List<JsonNode> lines(Path file) throws Exception {
-        return Files.readAllLines(file).stream().map(jsonMapper::readTree).toList();
+        // Each record is preceded by a line separator, so the file starts with an empty line.
+        return Files.readAllLines(file).stream().filter(line -> !line.isEmpty()).map(jsonMapper::readTree).toList();
     }
 
     @Test
@@ -68,7 +69,7 @@ class HistoryWriterTest {
 
         writer(file, 100, 100).append(record(Status.COMPLETED, null, "in", "out", null));
 
-        assertThat(Files.readString(file)).endsWith(System.lineSeparator());
+        assertThat(Files.readString(file)).startsWith(System.lineSeparator());
         JsonNode line = lines(file).getFirst();
         assertThat(line.get("id").asString()).isEqualTo("id-1");
         assertThat(line.get("tool").asString()).isEqualTo("sql");
@@ -96,12 +97,22 @@ class HistoryWriterTest {
     }
 
     @Test
+    void appendsOnANewLineWhenTheFileDoesNotEndWithASeparator() throws Exception {
+        Path file = tempDir.resolve("history.jsonl");
+        Files.writeString(file, "{\"input\":\"existing\"}");
+
+        writer(file, 100, 100).append(record(Status.COMPLETED, null, "new", "out", null));
+
+        assertThat(lines(file)).extracting(line -> line.get("input").asString()).containsExactly("existing", "new");
+    }
+
+    @Test
     void multiLineValuesStayOnOneLine() throws Exception {
         Path file = tempDir.resolve("history.jsonl");
 
         writer(file, 100, 100).append(record(Status.COMPLETED, null, "select *\nfrom t", "a\r\nb", null));
 
-        assertThat(Files.readAllLines(file)).hasSize(1);
+        assertThat(lines(file)).hasSize(1);
         assertThat(lines(file).getFirst().get("input").asString()).isEqualTo("select *\nfrom t");
     }
 
