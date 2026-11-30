@@ -74,7 +74,7 @@ public class HistoryWriter {
             if (parent != null) {
                 Files.createDirectories(parent);
             }
-            Files.writeString(file, jsonMapper.writeValueAsString(line) + System.lineSeparator(),
+            Files.writeString(file, System.lineSeparator() + jsonMapper.writeValueAsString(line),
                     StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
             // History must never break a tool call.
