@@ -24,7 +24,6 @@ SOFTWARE.
 
 package org.devtoolsgroup.hitlmcp.tools;
 
-import lombok.RequiredArgsConstructor;
 import org.devtoolsgroup.hitlmcp.history.HistoryRecord;
 import org.devtoolsgroup.hitlmcp.history.HistoryRecord.Status;
 import org.devtoolsgroup.hitlmcp.history.HistoryWriter;
@@ -34,6 +33,7 @@ import org.devtoolsgroup.hitlmcp.review.ReviewDeniedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewInterruptedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewProperties;
 import org.devtoolsgroup.hitlmcp.review.ReviewRegistry;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -71,7 +71,14 @@ public class InterceptingToolCallback implements ToolCallback {
 
     @Override
     public String call(String toolInput, ToolContext toolContext) {
-        return reviewedCall(toolInput, toolContext);
+        String result = null;
+        RuntimeException error = null;
+        try {
+            result = reviewedCall(toolInput, toolContext);
+        } catch (RuntimeException e) {
+            error = e;
+        }
+        return returnToAgent(result, error);
     }
 
     /**
@@ -80,6 +87,17 @@ public class InterceptingToolCallback implements ToolCallback {
      */
     private String callDelegate(String toolInput, ToolContext toolContext) {
         return toolContext == null ? delegate.call(toolInput) : delegate.call(toolInput, toolContext);
+    }
+
+    /**
+     * The only exit of {@link #call(String, ToolContext)}, so a breakpoint here shows exactly what the agent gets:
+     * either the result or the exception, which the MCP server reports to the agent as a tool error.
+     */
+    private static String returnToAgent(String result, RuntimeException error) {
+        if (error != null) {
+            throw error;
+        }
+        return result;
     }
 
     private String reviewedCall(String toolInput, ToolContext toolContext) {
@@ -130,7 +148,7 @@ public class InterceptingToolCallback implements ToolCallback {
         } finally {
             reviews.remove(review);
             historyWriter.append(new HistoryRecord(review.getId(), review.getTool(), review.getStartedAt(),
-                Instant.now(), status, denialReason, toolInput, output, updatedResult));
+                    Instant.now(), status, denialReason, toolInput, output, updatedResult));
         }
     }
 }
