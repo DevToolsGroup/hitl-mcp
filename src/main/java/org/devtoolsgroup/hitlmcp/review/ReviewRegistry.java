@@ -49,28 +49,30 @@ public class ReviewRegistry {
     private final ApplicationEventPublisher events;
 
     /** Registers a new invocation, waiting for call approval. */
-    public Review create(String tool, String input) {
-        Review review = new Review(UUID.randomUUID().toString(), tool, input, Instant.now());
+    public InputReview create(String tool, String input) {
+        InputReview review = new InputReview(UUID.randomUUID().toString(), tool, input, Instant.now());
         reviews.put(review.getId(), review);
         publishUpdate(review);
         return review;
     }
 
     /** Blocks until the user decides whether the tool may be called. */
-    public Decision awaitCallApproval(Review review) {
-        return await(review.currentDecision());
+    public Decision awaitCallApproval(InputReview review) {
+        return await(review.decision());
     }
 
-    public void startExecution(Review review) {
-        review.startExecution();
-        publishUpdate(review);
+    /** Moves an approved call to the {@link Phase#EXECUTING} phase. */
+    public ExecutingReview startExecution(InputReview review) {
+        ExecutingReview executingReview = review.toExecutingReview();
+        replace(review, executingReview);
+        return executingReview;
     }
 
     /** Shows the result to the user and blocks until they decide whether it may be returned. */
-    public Decision awaitResultApproval(Review review, String output, boolean outputError) {
-        CompletableFuture<Decision> decision = review.awaitResultApproval(output, outputError);
-        publishUpdate(review);
-        return await(decision);
+    public Decision awaitResultApproval(ExecutingReview review, String output, boolean outputError) {
+        OutputReview outputReview = review.toOutputReview(output, outputError);
+        replace(review, outputReview);
+        return await(outputReview.decision());
     }
 
     public void remove(Review review) {
@@ -81,12 +83,20 @@ public class ReviewRegistry {
 
     /**
      * Applies a decision coming from the browser.
+     * The first decision wins; late, duplicate or out-of-phase decisions are ignored.
      *
      * @return false if the review does not exist or is not in the given phase any more
      */
     public boolean decide(String id, Phase phase, Decision decision) {
         Review review = reviews.get(id);
-        return review != null && review.decide(phase, decision);
+        if (review == null || review.getPhase() != phase) {
+            return false;
+        }
+        return switch (review) {
+            case InputReview input -> input.decision().complete(decision);
+            case ExecutingReview ignored -> false;
+            case OutputReview output -> output.decision().complete(decision);
+        };
     }
 
     /** All pending reviews, oldest first. */
@@ -95,6 +105,19 @@ public class ReviewRegistry {
                 .map(Review::toView)
                 .sorted(Comparator.comparing(ReviewView::startedAt))
                 .toList();
+    }
+
+    /**
+     * Replaces a phase of a review with the next one.
+     * The stored phase is compared by reference, so the result does not depend on how reviews define equals.
+     */
+    private void replace(Review current, Review next) {
+        Review stored = reviews.compute(current.getId(), (id, review) -> review == current ? next : review);
+        if (stored != next) {
+            throw new IllegalStateException("Review " + current.getId() + " is not in phase " + current.getPhase()
+                    + " any more.");
+        }
+        publishUpdate(next);
     }
 
     private void publishUpdate(Review review) {

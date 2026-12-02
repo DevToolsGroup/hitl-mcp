@@ -187,6 +187,9 @@ AWAITING_CALL_APPROVAL ──accept──► EXECUTING ──► AWAITING_RESULT
 ```
 
 `ReviewRegistry` keeps the pending reviews in a `ConcurrentHashMap`.
+A review is immutable, with one class per phase: `InputReview`, `ExecutingReview` and `OutputReview`.
+Each phase is created from the previous one, keeps a reference to it and takes the shared values from it.
+On every transition the registry replaces the old phase with the new one in the map.
 A decision is applied only if it matches the current phase of the review.
 That makes duplicate clicks, or clicks from a second browser tab, harmless: the first decision wins.
 

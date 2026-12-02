@@ -28,7 +28,8 @@ import org.devtoolsgroup.hitlmcp.history.HistoryRecord;
 import org.devtoolsgroup.hitlmcp.history.HistoryRecord.Status;
 import org.devtoolsgroup.hitlmcp.history.HistoryWriter;
 import org.devtoolsgroup.hitlmcp.review.Decision;
-import org.devtoolsgroup.hitlmcp.review.Review;
+import org.devtoolsgroup.hitlmcp.review.ExecutingReview;
+import org.devtoolsgroup.hitlmcp.review.InputReview;
 import org.devtoolsgroup.hitlmcp.review.ReviewDeniedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewInterruptedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewProperties;
@@ -101,7 +102,7 @@ public class InterceptingToolCallback implements ToolCallback {
     }
 
     private String reviewedCall(String toolInput, ToolContext toolContext) {
-        Review review = reviews.create(delegate.getToolDefinition().name(), toolInput);
+        InputReview review = reviews.create(delegate.getToolDefinition().name(), toolInput);
         Status status = Status.CANCELLED;
         String output = null;
         String updatedResult = null;
@@ -114,7 +115,7 @@ public class InterceptingToolCallback implements ToolCallback {
                 throw new ReviewDeniedException("Invocation denied by user.", denialReason);
             }
 
-            reviews.startExecution(review);
+            ExecutingReview executingReview = reviews.startExecution(review);
             RuntimeException failure = null;
             try {
                 output = callDelegate(toolInput, toolContext);
@@ -123,7 +124,7 @@ public class InterceptingToolCallback implements ToolCallback {
                 output = String.valueOf(e.getMessage());
             }
 
-            Decision resultDecision = reviews.awaitResultApproval(review, output, failure != null);
+            Decision resultDecision = reviews.awaitResultApproval(executingReview, output, failure != null);
             if (!resultDecision.approved()) {
                 status = Status.RESULT_DENIED;
                 denialReason = resultDecision.reason();
