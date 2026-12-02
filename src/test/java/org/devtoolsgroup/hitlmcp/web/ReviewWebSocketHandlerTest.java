@@ -24,7 +24,8 @@ SOFTWARE.
 
 package org.devtoolsgroup.hitlmcp.web;
 
-import org.devtoolsgroup.hitlmcp.review.Decision;
+import org.devtoolsgroup.hitlmcp.review.InputDecision;
+import org.devtoolsgroup.hitlmcp.review.OutputDecision;
 import org.devtoolsgroup.hitlmcp.review.Phase;
 import org.devtoolsgroup.hitlmcp.review.ReviewEvent;
 import org.devtoolsgroup.hitlmcp.review.ReviewRegistry;
@@ -176,7 +177,7 @@ class ReviewWebSocketHandlerTest {
                 {"type":"decision","id":"r1","phase":"AWAITING_RESULT_APPROVAL","approved":true,
                  "reason":"","updatedResult":"new text"}""");
 
-        verify(registry).decide("r1", Phase.AWAITING_RESULT_APPROVAL, new Decision(true, "", "new text"));
+        verify(registry).decide("r1", new OutputDecision(true, "", "new text"));
     }
 
     @Test
@@ -185,7 +186,7 @@ class ReviewWebSocketHandlerTest {
                 {"type":"decision","id":"r1","phase":"AWAITING_CALL_APPROVAL","approved":false,
                  "reason":"no","updatedResult":"sneaky"}""");
 
-        verify(registry).decide("r1", Phase.AWAITING_CALL_APPROVAL, new Decision(false, "no", null));
+        verify(registry).decide("r1", new InputDecision(false, "no"));
     }
 
     @Test
@@ -193,7 +194,7 @@ class ReviewWebSocketHandlerTest {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_RESULT_APPROVAL","approved":true}""");
 
-        verify(registry).decide("r1", Phase.AWAITING_RESULT_APPROVAL, new Decision(true, null, null));
+        verify(registry).decide("r1", new OutputDecision(true, null, null));
     }
 
     @Test
@@ -201,7 +202,7 @@ class ReviewWebSocketHandlerTest {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_CALL_APPROVAL","approved":true,"extra":1}""");
 
-        verify(registry).decide("r1", Phase.AWAITING_CALL_APPROVAL, new Decision(true, null, null));
+        verify(registry).decide("r1", new InputDecision(true, null));
     }
 
     @ParameterizedTest
@@ -211,12 +212,14 @@ class ReviewWebSocketHandlerTest {
             "{\"type\":\"decision\",\"phase\":\"AWAITING_CALL_APPROVAL\",\"approved\":true}",
             "{\"type\":\"decision\",\"id\":\"r1\",\"approved\":true}",
             "{\"type\":\"decision\",\"id\":\"r1\",\"phase\":\"NO_SUCH_PHASE\",\"approved\":true}",
+            // Nothing can be decided while the tool runs.
+            "{\"type\":\"decision\",\"id\":\"r1\",\"phase\":\"EXECUTING\",\"approved\":true}",
             // A decision without "approved" is neither an accept nor a deny.
             "{\"type\":\"decision\",\"id\":\"r1\",\"phase\":\"AWAITING_CALL_APPROVAL\"}",
     })
     void ignoresInvalidMessages(String payload) {
         assertThatCode(() -> receive(payload)).doesNotThrowAnyException();
 
-        verify(registry, never()).decide(any(), any(), any());
+        verify(registry, never()).decide(any(), any());
     }
 }

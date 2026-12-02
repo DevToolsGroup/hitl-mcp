@@ -74,11 +74,12 @@ class ReviewRegistryTest {
     @Test
     void awaitCallApprovalBlocksUntilDecided() throws Exception {
         InputReview review = registry.create("tool", "input");
-        CompletableFuture<Decision> waiting = CompletableFuture.supplyAsync(() -> registry.awaitCallApproval(review));
+        CompletableFuture<InputDecision> waiting =
+                CompletableFuture.supplyAsync(() -> registry.awaitCallApproval(review));
 
         assertThat(waiting).isNotDone();
-        Decision decision = new Decision(true, "ok");
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, decision)).isTrue();
+        InputDecision decision = new InputDecision(true, "ok");
+        assertThat(registry.decide(review.getId(), decision)).isTrue();
 
         assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo(decision);
     }
@@ -87,37 +88,36 @@ class ReviewRegistryTest {
     void firstDecisionWins() {
         InputReview review = registry.create("tool", "input");
 
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(true, null))).isTrue();
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(false, null))).isFalse();
+        assertThat(registry.decide(review.getId(), new InputDecision(true, null))).isTrue();
+        assertThat(registry.decide(review.getId(), new InputDecision(false, null))).isFalse();
 
         assertThat(registry.awaitCallApproval(review).approved()).isTrue();
     }
 
     @Test
     void decisionForUnknownReviewIsIgnored() {
-        assertThat(registry.decide("missing", Phase.AWAITING_CALL_APPROVAL, new Decision(true, null))).isFalse();
+        assertThat(registry.decide("missing", new InputDecision(true, null))).isFalse();
     }
 
     @Test
     void decisionForAnotherPhaseIsIgnored() {
         InputReview review = registry.create("tool", "input");
 
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_RESULT_APPROVAL, new Decision(true, null)))
+        assertThat(registry.decide(review.getId(), new OutputDecision(true, null)))
                 .isFalse();
     }
 
     @Test
     void nothingCanBeDecidedWhileExecuting() {
         InputReview review = registry.create("tool", "input");
-        registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(true, null));
+        registry.decide(review.getId(), new InputDecision(true, null));
         ExecutingReview executingReview = registry.startExecution(review);
 
         assertThat(executingReview.getPhase()).isEqualTo(Phase.EXECUTING);
         assertThat(executingReview.getInputReview()).isSameAs(review);
         assertThat(registry.snapshot()).singleElement()
                 .satisfies(view -> assertThat(view.phase()).isEqualTo(Phase.EXECUTING));
-        assertThat(registry.decide(review.getId(), Phase.EXECUTING, new Decision(true, null))).isFalse();
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(true, null)))
+        assertThat(registry.decide(review.getId(), new InputDecision(true, null)))
                 .isFalse();
         assertThat(((ReviewEvent.Updated) events.getLast()).review().phase()).isEqualTo(Phase.EXECUTING);
     }
@@ -125,11 +125,11 @@ class ReviewRegistryTest {
     @Test
     void resultApprovalShowsOutputAndWaitsForNewDecision() throws Exception {
         InputReview review = registry.create("tool", "input");
-        registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(true, null));
+        registry.decide(review.getId(), new InputDecision(true, null));
         registry.awaitCallApproval(review);
         ExecutingReview executingReview = registry.startExecution(review);
 
-        CompletableFuture<Decision> waiting = CompletableFuture.supplyAsync(
+        CompletableFuture<OutputDecision> waiting = CompletableFuture.supplyAsync(
                 () -> registry.awaitResultApproval(executingReview, "output", true));
         // Wait until the result is published; the earlier call decision must not satisfy the result phase.
         while (registry.snapshot().getFirst().phase() != Phase.AWAITING_RESULT_APPROVAL) {
@@ -142,19 +142,19 @@ class ReviewRegistryTest {
         assertThat(view.output()).isEqualTo("output");
         assertThat(view.outputError()).isTrue();
 
-        Decision decision = new Decision(true, null, "updated");
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_RESULT_APPROVAL, decision)).isTrue();
+        OutputDecision decision = new OutputDecision(true, null, "updated");
+        assertThat(registry.decide(review.getId(), decision)).isTrue();
         assertThat(waiting.get(5, TimeUnit.SECONDS)).isEqualTo(decision);
     }
 
     @Test
     void resultApprovalReplacesExecutingReviewWithOutputReview() throws Exception {
         InputReview review = registry.create("tool", "input");
-        registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(true, null));
+        registry.decide(review.getId(), new InputDecision(true, null));
         ExecutingReview executingReview = registry.startExecution(review);
         events.clear();
 
-        CompletableFuture<Decision> waiting = CompletableFuture.supplyAsync(
+        CompletableFuture<OutputDecision> waiting = CompletableFuture.supplyAsync(
                 () -> registry.awaitResultApproval(executingReview, "output", false));
         while (events.isEmpty()) {
             Thread.onSpinWait();
@@ -170,11 +170,11 @@ class ReviewRegistryTest {
             assertThat(view.output()).isEqualTo("output");
         });
         // A late decision for the call must not reach the result.
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(false, null)))
+        assertThat(registry.decide(review.getId(), new InputDecision(false, null)))
                 .isFalse();
         assertThat(waiting).isNotDone();
 
-        registry.decide(review.getId(), Phase.AWAITING_RESULT_APPROVAL, new Decision(true, null));
+        registry.decide(review.getId(), new OutputDecision(true, null));
         assertThat(waiting.get(5, TimeUnit.SECONDS).approved()).isTrue();
     }
 
@@ -216,7 +216,7 @@ class ReviewRegistryTest {
 
         assertThat(events).containsExactly(new ReviewEvent.Removed(review.getId()));
         assertThat(registry.snapshot()).isEmpty();
-        assertThat(registry.decide(review.getId(), Phase.AWAITING_CALL_APPROVAL, new Decision(true, null)))
+        assertThat(registry.decide(review.getId(), new InputDecision(true, null)))
                 .isFalse();
     }
 

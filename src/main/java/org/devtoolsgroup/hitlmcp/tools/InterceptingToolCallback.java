@@ -27,9 +27,10 @@ package org.devtoolsgroup.hitlmcp.tools;
 import org.devtoolsgroup.hitlmcp.history.HistoryRecord;
 import org.devtoolsgroup.hitlmcp.history.HistoryRecord.Status;
 import org.devtoolsgroup.hitlmcp.history.HistoryWriter;
-import org.devtoolsgroup.hitlmcp.review.Decision;
+import org.devtoolsgroup.hitlmcp.review.InputDecision;
 import org.devtoolsgroup.hitlmcp.review.ExecutingReview;
 import org.devtoolsgroup.hitlmcp.review.InputReview;
+import org.devtoolsgroup.hitlmcp.review.OutputDecision;
 import org.devtoolsgroup.hitlmcp.review.ReviewDeniedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewInterruptedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewProperties;
@@ -108,10 +109,10 @@ public class InterceptingToolCallback implements ToolCallback {
         String updatedResult = null;
         String denialReason = null;
         try {
-            Decision callDecision = reviews.awaitCallApproval(review);
+            InputDecision callDecision = reviews.awaitCallApproval(review);
             if (!callDecision.approved()) {
                 status = Status.CALL_DENIED;
-                denialReason = callDecision.reason();
+                denialReason = callDecision.denialReason();
                 throw new ReviewDeniedException("Invocation denied by user.", denialReason);
             }
 
@@ -124,10 +125,10 @@ public class InterceptingToolCallback implements ToolCallback {
                 output = String.valueOf(e.getMessage());
             }
 
-            Decision resultDecision = reviews.awaitResultApproval(executingReview, output, failure != null);
+            OutputDecision resultDecision = reviews.awaitResultApproval(executingReview, output, failure != null);
             if (!resultDecision.approved()) {
                 status = Status.RESULT_DENIED;
-                denialReason = resultDecision.reason();
+                denialReason = resultDecision.denialReason();
                 throw new ReviewDeniedException("Result withheld by user.", denialReason);
             }
             if (resultDecision.hasUpdatedResult()) {

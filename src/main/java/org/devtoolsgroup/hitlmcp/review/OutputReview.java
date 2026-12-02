@@ -45,7 +45,7 @@ public final class OutputReview implements Review {
     @Getter
     private final boolean outputError;
 
-    private final CompletableFuture<Decision> decision = new CompletableFuture<>();
+    private final CompletableFuture<OutputDecision> decision = new CompletableFuture<>();
 
     @Override
     public String getId() {
@@ -77,7 +77,7 @@ public final class OutputReview implements Review {
         return new ReviewView(getId(), getTool(), getInput(), getStartedAt(), getPhase(), output, outputError);
     }
 
-    CompletableFuture<Decision> decision() {
+    CompletableFuture<OutputDecision> decision() {
         return decision;
     }
 }

@@ -57,7 +57,7 @@ public class ReviewRegistry {
     }
 
     /** Blocks until the user decides whether the tool may be called. */
-    public Decision awaitCallApproval(InputReview review) {
+    public InputDecision awaitCallApproval(InputReview review) {
         return await(review.decision());
     }
 
@@ -69,7 +69,7 @@ public class ReviewRegistry {
     }
 
     /** Shows the result to the user and blocks until they decide whether it may be returned. */
-    public Decision awaitResultApproval(ExecutingReview review, String output, boolean outputError) {
+    public OutputDecision awaitResultApproval(ExecutingReview review, String output, boolean outputError) {
         OutputReview outputReview = review.toOutputReview(output, outputError);
         replace(review, outputReview);
         return await(outputReview.decision());
@@ -83,19 +83,16 @@ public class ReviewRegistry {
 
     /**
      * Applies a decision coming from the browser.
-     * The first decision wins; late, duplicate or out-of-phase decisions are ignored.
+     * An {@link InputDecision} applies only to an {@link InputReview}, an {@link OutputDecision} only to an
+     * {@link OutputReview}. The first decision wins; late, duplicate or out-of-phase decisions are ignored.
      *
-     * @return false if the review does not exist or is not in the given phase any more
+     * @return false if the review does not exist or is not in the phase the decision answers any more
      */
-    public boolean decide(String id, Phase phase, Decision decision) {
+    public boolean decide(String id, Decision decision) {
         Review review = reviews.get(id);
-        if (review == null || review.getPhase() != phase) {
-            return false;
-        }
-        return switch (review) {
-            case InputReview input -> input.decision().complete(decision);
-            case ExecutingReview ignored -> false;
-            case OutputReview output -> output.decision().complete(decision);
+        return switch (decision) {
+            case InputDecision input -> review instanceof InputReview r && r.decision().complete(input);
+            case OutputDecision output -> review instanceof OutputReview r && r.decision().complete(output);
         };
     }
 
@@ -124,7 +121,7 @@ public class ReviewRegistry {
         events.publishEvent(new ReviewEvent.Updated(review.toView()));
     }
 
-    private static Decision await(CompletableFuture<Decision> decision) {
+    private static <D extends Decision> D await(CompletableFuture<D> decision) {
         try {
             return decision.get();
         } catch (InterruptedException e) {

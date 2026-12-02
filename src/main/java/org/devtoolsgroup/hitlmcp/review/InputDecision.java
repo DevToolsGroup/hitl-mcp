@@ -24,33 +24,11 @@ SOFTWARE.
 
 package org.devtoolsgroup.hitlmcp.review;
 
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
-
-import static org.assertj.core.api.Assertions.assertThat;
-
-class DecisionTest {
-
-    @Test
-    void twoArgumentConstructorHasNoUpdatedResult() {
-        Decision decision = new Decision(true, "reason");
-
-        assertThat(decision.updatedResult()).isNull();
-        assertThat(decision.hasUpdatedResult()).isFalse();
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "\n\t "})
-    void blankUpdatedResultDoesNotCount(String updatedResult) {
-        assertThat(new Decision(true, null, updatedResult).hasUpdatedResult()).isFalse();
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"x", " x ", "{}"})
-    void nonBlankUpdatedResultCounts(String updatedResult) {
-        assertThat(new Decision(true, null, updatedResult).hasUpdatedResult()).isTrue();
-    }
+/**
+ * The user's answer to a tool call: whether the tool may be called.
+ *
+ * @param approved     true if the user pressed Accept
+ * @param denialReason optional text entered by the user, sent to the agent on denial
+ */
+public record InputDecision(boolean approved, String denialReason) implements Decision {
 }

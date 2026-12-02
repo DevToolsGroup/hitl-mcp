@@ -25,6 +25,8 @@ SOFTWARE.
 package org.devtoolsgroup.hitlmcp.web;
 
 import org.devtoolsgroup.hitlmcp.review.Decision;
+import org.devtoolsgroup.hitlmcp.review.InputDecision;
+import org.devtoolsgroup.hitlmcp.review.OutputDecision;
 import org.devtoolsgroup.hitlmcp.review.Phase;
 import org.devtoolsgroup.hitlmcp.review.ReviewEvent;
 import org.devtoolsgroup.hitlmcp.review.ReviewRegistry;
@@ -92,9 +94,16 @@ public class ReviewWebSocketHandler extends TextWebSocketHandler {
                 return;
             }
             // The output can only be replaced when reviewing a result; there is no output before the call.
-            String updatedResult = msg.phase() == Phase.AWAITING_RESULT_APPROVAL ? msg.updatedResult() : null;
-            Decision decision = new Decision(msg.approved(), msg.reason(), updatedResult);
-            if (!registry.decide(msg.id(), msg.phase(), decision)) {
+            Decision decision = switch (msg.phase()) {
+                case AWAITING_CALL_APPROVAL -> new InputDecision(msg.approved(), msg.reason());
+                case AWAITING_RESULT_APPROVAL -> new OutputDecision(msg.approved(), msg.reason(), msg.updatedResult());
+                case EXECUTING -> null;
+            };
+            if (decision == null) {
+                log.debug("Decision for {} in phase {} ignored (nothing to decide)", msg.id(), msg.phase());
+                return;
+            }
+            if (!registry.decide(msg.id(), decision)) {
                 log.debug("Decision for {} in phase {} ignored (already decided or gone)", msg.id(), msg.phase());
             }
         } catch (JacksonException e) {

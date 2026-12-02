@@ -25,19 +25,8 @@ SOFTWARE.
 package org.devtoolsgroup.hitlmcp.review;
 
 /**
- * @param approved      true if the user pressed Accept
- * @param reason        optional text entered by the user, sent to the agent on denial
- * @param updatedResult optional text entered by the user when reviewing a result;
- *                      if present and the result is accepted, the agent receives it instead of the tool output
+ * The user's answer to a review. Each type answers one phase, and the types share nothing:
+ * an {@link InputDecision} answers an {@link InputReview}, an {@link OutputDecision} answers an {@link OutputReview}.
  */
-public record Decision(boolean approved, String reason, String updatedResult) {
-
-    public Decision(boolean approved, String reason) {
-        this(approved, reason, null);
-    }
-
-    /** True if the user entered a replacement for the tool output. Blank text counts as no replacement. */
-    public boolean hasUpdatedResult() {
-        return updatedResult != null && !updatedResult.isBlank();
-    }
+public sealed interface Decision permits InputDecision, OutputDecision {
 }

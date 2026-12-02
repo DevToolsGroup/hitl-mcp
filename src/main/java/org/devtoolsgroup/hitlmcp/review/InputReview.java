@@ -44,7 +44,7 @@ public final class InputReview implements Review {
     private final Instant startedAt;
 
     @Getter(AccessLevel.NONE)
-    private final CompletableFuture<Decision> decision = new CompletableFuture<>();
+    private final CompletableFuture<InputDecision> decision = new CompletableFuture<>();
 
     @Override
     public Phase getPhase() {
@@ -61,7 +61,7 @@ public final class InputReview implements Review {
         return new ExecutingReview(this);
     }
 
-    CompletableFuture<Decision> decision() {
+    CompletableFuture<InputDecision> decision() {
         return decision;
     }
 }

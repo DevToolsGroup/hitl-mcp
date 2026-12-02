@@ -28,6 +28,8 @@ import org.devtoolsgroup.hitlmcp.history.HistoryRecord;
 import org.devtoolsgroup.hitlmcp.history.HistoryRecord.Status;
 import org.devtoolsgroup.hitlmcp.history.HistoryWriter;
 import org.devtoolsgroup.hitlmcp.review.Decision;
+import org.devtoolsgroup.hitlmcp.review.InputDecision;
+import org.devtoolsgroup.hitlmcp.review.OutputDecision;
 import org.devtoolsgroup.hitlmcp.review.Phase;
 import org.devtoolsgroup.hitlmcp.review.ReviewDeniedException;
 import org.devtoolsgroup.hitlmcp.review.ReviewEvent;
@@ -81,7 +83,7 @@ class InterceptingToolCallbackTest {
             events.add(event);
             if (event instanceof ReviewEvent.Updated updated
                     && updated.review().phase() != Phase.EXECUTING && !decisions.isEmpty()) {
-                registry.decide(updated.review().id(), updated.review().phase(), decisions.poll());
+                registry.decide(updated.review().id(), decisions.poll());
             }
         });
         when(delegate.getToolDefinition()).thenReturn(
@@ -119,8 +121,8 @@ class InterceptingToolCallbackTest {
     @Test
     void approvedCallAndResultReturnToolOutput() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         String result = callback().call(INPUT);
 
@@ -138,8 +140,8 @@ class InterceptingToolCallbackTest {
     @Test
     void reviewGoesThroughAllPhasesAndIsRemovedAtTheEnd() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         callback().call(INPUT);
 
@@ -156,8 +158,8 @@ class InterceptingToolCallbackTest {
     @Test
     void resultUnderReviewIsTheToolOutput() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         callback().call(INPUT);
 
@@ -173,7 +175,7 @@ class InterceptingToolCallbackTest {
 
     @Test
     void deniedCallNeverReachesTheTool() {
-        decisions.add(new Decision(false, "  too dangerous  "));
+        decisions.add(new InputDecision(false, "  too dangerous  "));
 
         assertThatThrownBy(() -> callback().call(INPUT))
                 .isInstanceOf(ReviewDeniedException.class)
@@ -190,7 +192,7 @@ class InterceptingToolCallbackTest {
 
     @Test
     void deniedCallWithoutReason() {
-        decisions.add(new Decision(false, ""));
+        decisions.add(new InputDecision(false, ""));
 
         assertThatThrownBy(() -> callback().call(INPUT))
                 .isInstanceOf(ReviewDeniedException.class)
@@ -200,8 +202,8 @@ class InterceptingToolCallbackTest {
     @Test
     void deniedResultIsWithheldFromTheAgent() {
         when(delegate.call(INPUT)).thenReturn("secret");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(false, "contains secrets"));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(false, "contains secrets"));
 
         assertThatThrownBy(() -> callback().call(INPUT))
                 .isInstanceOf(ReviewDeniedException.class)
@@ -217,8 +219,8 @@ class InterceptingToolCallbackTest {
     @Test
     void deniedResultIgnoresUpdatedResult() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(false, null, "replacement"));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(false, null, "replacement"));
 
         assertThatThrownBy(() -> callback().call(INPUT)).isInstanceOf(ReviewDeniedException.class);
 
@@ -228,8 +230,8 @@ class InterceptingToolCallbackTest {
     @Test
     void updatedResultIsReturnedWithPrefix() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null, "43"));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null, "43"));
 
         String result = callback().call(INPUT);
 
@@ -244,8 +246,8 @@ class InterceptingToolCallbackTest {
     @Test
     void emptyPrefixReturnsUpdatedResultAsIs() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null, "43"));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null, "43"));
 
         assertThat(callback("").call(INPUT)).isEqualTo("43");
     }
@@ -253,8 +255,8 @@ class InterceptingToolCallbackTest {
     @Test
     void prefixIsNotAddedToUnchangedResult() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null, "   "));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null, "   "));
 
         assertThat(callback().call(INPUT)).as("blank updated result means keep the tool's result").isEqualTo("42");
         assertThat(history().updatedResult()).isNull();
@@ -264,8 +266,8 @@ class InterceptingToolCallbackTest {
     void toolFailureAcceptedByReviewerIsRethrownAsIs() {
         IllegalArgumentException failure = new IllegalArgumentException("bad SQL");
         when(delegate.call(INPUT)).thenThrow(failure);
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         assertThatThrownBy(() -> callback().call(INPUT)).isSameAs(failure);
 
@@ -277,8 +279,8 @@ class InterceptingToolCallbackTest {
     @Test
     void toolFailureIsShownToReviewerAsError() {
         when(delegate.call(INPUT)).thenThrow(new IllegalStateException("boom"));
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         assertThatThrownBy(() -> callback().call(INPUT)).isInstanceOf(IllegalStateException.class);
 
@@ -294,8 +296,8 @@ class InterceptingToolCallbackTest {
     @Test
     void toolFailureWithoutMessageIsShownAsNull() {
         when(delegate.call(INPUT)).thenThrow(new IllegalStateException());
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         assertThatThrownBy(() -> callback().call(INPUT)).isInstanceOf(IllegalStateException.class);
 
@@ -305,8 +307,8 @@ class InterceptingToolCallbackTest {
     @Test
     void toolFailureReplacedByReviewerReturnsUpdatedResult() {
         when(delegate.call(INPUT)).thenThrow(new IllegalStateException("boom"));
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null, "fallback"));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null, "fallback"));
 
         assertThat(callback().call(INPUT)).isEqualTo(PREFIX + "fallback");
 
@@ -319,8 +321,8 @@ class InterceptingToolCallbackTest {
     @Test
     void toolFailureDeniedByReviewer() {
         when(delegate.call(INPUT)).thenThrow(new IllegalStateException("boom"));
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(false, "no"));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(false, "no"));
 
         assertThatThrownBy(() -> callback().call(INPUT))
                 .isInstanceOf(ReviewDeniedException.class)
@@ -332,8 +334,8 @@ class InterceptingToolCallbackTest {
     void toolContextIsPassedToTheTool() {
         ToolContext context = new ToolContext(Map.of("user", "u1"));
         when(delegate.call(INPUT, context)).thenReturn("with context");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         assertThat(callback().call(INPUT, context)).isEqualTo("with context");
 
@@ -344,8 +346,8 @@ class InterceptingToolCallbackTest {
     @Test
     void callWithoutContextUsesSingleArgumentToolCall() {
         when(delegate.call(INPUT)).thenReturn("42");
-        decisions.add(new Decision(true, null));
-        decisions.add(new Decision(true, null));
+        decisions.add(new InputDecision(true, null));
+        decisions.add(new OutputDecision(true, null));
 
         callback().call(INPUT, null);
 
