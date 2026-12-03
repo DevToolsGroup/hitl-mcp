@@ -116,7 +116,7 @@ public class InterceptingToolCallback implements ToolCallback {
                 throw new ReviewDeniedException("Invocation denied by user.", denialReason);
             }
 
-            ExecutingReview executingReview = reviews.startExecution(review);
+            ExecutingReview executingReview = reviews.startExecution(review, callDecision);
             RuntimeException failure = null;
             try {
                 output = callDelegate(toolInput, toolContext);

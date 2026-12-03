@@ -110,8 +110,9 @@ class ReviewRegistryTest {
     @Test
     void nothingCanBeDecidedWhileExecuting() {
         InputReview review = registry.create("tool", "input");
-        registry.decide(review.getId(), new InputDecision(true, null));
-        ExecutingReview executingReview = registry.startExecution(review);
+        InputDecision approval = new InputDecision(true, null);
+        registry.decide(review.getId(), approval);
+        ExecutingReview executingReview = registry.startExecution(review, approval);
 
         assertThat(executingReview.getPhase()).isEqualTo(Phase.EXECUTING);
         assertThat(executingReview.getInputReview()).isSameAs(review);
@@ -126,8 +127,7 @@ class ReviewRegistryTest {
     void resultApprovalShowsOutputAndWaitsForNewDecision() throws Exception {
         InputReview review = registry.create("tool", "input");
         registry.decide(review.getId(), new InputDecision(true, null));
-        registry.awaitCallApproval(review);
-        ExecutingReview executingReview = registry.startExecution(review);
+        ExecutingReview executingReview = registry.startExecution(review, registry.awaitCallApproval(review));
 
         CompletableFuture<OutputDecision> waiting = CompletableFuture.supplyAsync(
                 () -> registry.awaitResultApproval(executingReview, "output", true));
@@ -150,8 +150,9 @@ class ReviewRegistryTest {
     @Test
     void resultApprovalReplacesExecutingReviewWithOutputReview() throws Exception {
         InputReview review = registry.create("tool", "input");
-        registry.decide(review.getId(), new InputDecision(true, null));
-        ExecutingReview executingReview = registry.startExecution(review);
+        InputDecision approval = new InputDecision(true, null);
+        registry.decide(review.getId(), approval);
+        ExecutingReview executingReview = registry.startExecution(review, approval);
         events.clear();
 
         CompletableFuture<OutputDecision> waiting = CompletableFuture.supplyAsync(
@@ -203,7 +204,20 @@ class ReviewRegistryTest {
         InputReview review = registry.create("tool", "input");
         registry.remove(review);
 
-        assertThatThrownBy(() -> registry.startExecution(review)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> registry.startExecution(review, new InputDecision(true, null)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void startExecutionOfDeniedReviewFails() {
+        InputReview review = registry.create("tool", "input");
+        events.clear();
+
+        assertThatThrownBy(() -> registry.startExecution(review, new InputDecision(false, "no")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(registry.snapshot()).singleElement()
+                .satisfies(view -> assertThat(view.phase()).isEqualTo(Phase.AWAITING_CALL_APPROVAL));
+        assertThat(events).isEmpty();
     }
 
     @Test

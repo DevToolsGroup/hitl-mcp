@@ -61,8 +61,16 @@ public class ReviewRegistry {
         return await(review.decision());
     }
 
-    /** Moves an approved call to the {@link Phase#EXECUTING} phase. */
-    public ExecutingReview startExecution(InputReview review) {
+    /**
+     * Moves an approved call to the {@link Phase#EXECUTING} phase.
+     *
+     * @param decision the user's decision for the call, as returned by {@link #awaitCallApproval(InputReview)}
+     * @throws IllegalArgumentException if the decision does not approve the call
+     */
+    public ExecutingReview startExecution(InputReview review, InputDecision decision) {
+        if (!decision.approved()) {
+            throw new IllegalArgumentException("Review " + review.getId() + " was not approved.");
+        }
         ExecutingReview executingReview = review.toExecutingReview();
         replace(review, executingReview);
         return executingReview;
