@@ -26,10 +26,15 @@ SOFTWARE.
 
 // Plain JS client for the review WebSocket. See doc/mcp-design.md, section "WebSocket protocol".
 
+/** Review phase names, as the server sends them. */
+const PHASE_AWAITING_CALL_APPROVAL = 'AWAITING_CALL_APPROVAL';
+const PHASE_EXECUTING = 'EXECUTING';
+const PHASE_AWAITING_RESULT_APPROVAL = 'AWAITING_RESULT_APPROVAL';
+
 const PHASE_LABELS = {
-    AWAITING_CALL_APPROVAL: 'Call request',
-    EXECUTING: 'Executing…',
-    AWAITING_RESULT_APPROVAL: 'Result review',
+    [PHASE_AWAITING_CALL_APPROVAL]: 'Call request',
+    [PHASE_EXECUTING]: 'Executing…',
+    [PHASE_AWAITING_RESULT_APPROVAL]: 'Result review',
 };
 const RECONNECT_DELAY_MS = 2000;
 const DEFAULT_PAGE_SIZE = 2000;
@@ -156,7 +161,7 @@ function renderCard(card, phaseChanged) {
     // The server never changes the input of a call, but the dev mode does.
     card.inputView.setRaw(review.input);
 
-    const hasOutput = review.phase === 'AWAITING_RESULT_APPROVAL';
+    const hasOutput = review.phase === PHASE_AWAITING_RESULT_APPROVAL;
     el.querySelector('.output-block').hidden = !hasOutput;
     if (hasOutput) {
         el.querySelector('.output-title').textContent = review.outputError ? 'Result (tool failed)' : 'Result';
@@ -164,7 +169,7 @@ function renderCard(card, phaseChanged) {
         el.querySelector('.paged.output pre').classList.toggle('error', review.outputError);
     }
 
-    const decidable = review.phase !== 'EXECUTING';
+    const decidable = review.phase !== PHASE_EXECUTING;
     if (phaseChanged) {
         el.querySelector('.reason').value = '';
         el.querySelector('.updated-result').value = '';
@@ -184,7 +189,7 @@ function decide(card, approved) {
         approved,
         denialReason: card.el.querySelector('.reason').value,
         // Only a result can be replaced; blank means "keep the tool's result".
-        ...(phase === 'AWAITING_RESULT_APPROVAL'
+        ...(phase === PHASE_AWAITING_RESULT_APPROVAL
             ? { updatedResult: card.el.querySelector('.updated-result').value }
             : {}),
     });
@@ -216,7 +221,7 @@ function decide(card, approved) {
  * Blank updated-result text counts as empty, the same way the server treats it.
  */
 function updateButtonLabels(el) {
-    const resultPhase = el.dataset.phase === 'AWAITING_RESULT_APPROVAL';
+    const resultPhase = el.dataset.phase === PHASE_AWAITING_RESULT_APPROVAL;
     const updated = el.querySelector('.updated-result').value.trim() !== '';
     el.querySelector('.accept').textContent =
         !resultPhase ? 'Accept input' : updated ? 'Accept updated result' : 'Accept result';
@@ -237,7 +242,7 @@ function removeCard(id) {
 }
 
 function updateSummary() {
-    const waiting = [...cards.values()].filter(card => card.review.phase !== 'EXECUTING').length;
+    const waiting = [...cards.values()].filter(card => card.review.phase !== PHASE_EXECUTING).length;
     emptyEl.hidden = cards.size > 0;
     document.title = waiting > 0 ? `(${waiting}) HITL MCP` : 'HITL MCP';
 }
@@ -447,9 +452,9 @@ function startDevMode() {
         }
         startedAt ??= new Date().toISOString();
         const output = outputEl.value;
-        const phase = executingEl.checked ? 'EXECUTING'
-            : output !== '' ? 'AWAITING_RESULT_APPROVAL'
-            : 'AWAITING_CALL_APPROVAL';
+        const phase = executingEl.checked ? PHASE_EXECUTING
+            : output !== '' ? PHASE_AWAITING_RESULT_APPROVAL
+            : PHASE_AWAITING_CALL_APPROVAL;
         handleMessage({
             type: 'upsert',
             review: {
@@ -458,7 +463,7 @@ function startDevMode() {
                 input,
                 phase,
                 startedAt,
-                output: phase === 'AWAITING_RESULT_APPROVAL' ? output : null,
+                output: phase === PHASE_AWAITING_RESULT_APPROVAL ? output : null,
                 outputError: false,
             },
         });
