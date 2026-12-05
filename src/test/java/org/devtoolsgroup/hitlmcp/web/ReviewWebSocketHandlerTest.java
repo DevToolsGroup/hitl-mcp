@@ -172,6 +172,23 @@ class ReviewWebSocketHandlerTest {
     }
 
     @Test
+    void broadcastSerializesOnceForAllSessions() throws Exception {
+        WebSocketSession first = session("first");
+        WebSocketSession second = session("second");
+        handler.afterConnectionEstablished(first);
+        handler.afterConnectionEstablished(second);
+
+        handler.onReviewEvent(new ReviewEvent.Removed("r1"));
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<WebSocketMessage<?>> captor = ArgumentCaptor.forClass(WebSocketMessage.class);
+        verify(first, times(2)).sendMessage(captor.capture());
+        verify(second, times(2)).sendMessage(captor.capture());
+        List<WebSocketMessage<?>> messages = captor.getAllValues();
+        assertThat(messages.get(1)).isSameAs(messages.get(3));
+    }
+
+    @Test
     void appliesResultDecisionWithUpdatedResult() {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_RESULT_APPROVAL","approved":true,

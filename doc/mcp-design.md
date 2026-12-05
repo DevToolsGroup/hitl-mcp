@@ -200,7 +200,7 @@ Such a review stays on the page until the user decides on it; the answer then go
 
 All messages are JSON objects with a `type` field.
 
-Server to browser:
+Server to browser, defined by `ServerMessage`:
 
 | Type | Payload | Meaning |
 |---|---|---|

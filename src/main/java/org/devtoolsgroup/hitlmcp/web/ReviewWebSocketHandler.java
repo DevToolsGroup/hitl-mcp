@@ -71,8 +71,8 @@ public class ReviewWebSocketHandler extends TextWebSocketHandler {
         // The decorator makes sending thread-safe; broadcasts come from many tool-call threads.
         WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MS, BUFFER_SIZE_LIMIT);
         sessions.put(session.getId(), safe);
-        send(safe, Map.of("type", "snapshot", "pageSize", uiProperties.pageSize(),
-                "maxMessageChars", uiProperties.maxMessageChars(), "reviews", registry.snapshot()));
+        send(safe, new ServerMessage.Snapshot(uiProperties.pageSize(), uiProperties.maxMessageChars(),
+                registry.snapshot()));
     }
 
     @Override
@@ -107,16 +107,27 @@ public class ReviewWebSocketHandler extends TextWebSocketHandler {
 
     @EventListener
     public void onReviewEvent(ReviewEvent event) {
-        Map<String, Object> message = switch (event) {
-            case ReviewEvent.Updated updated -> Map.of("type", "upsert", "review", updated.review());
-            case ReviewEvent.Removed removed -> Map.of("type", "remove", "id", removed.id());
+        ServerMessage message = switch (event) {
+            case ReviewEvent.Updated updated -> new ServerMessage.Upsert(updated.review());
+            case ReviewEvent.Removed removed -> new ServerMessage.Remove(removed.id());
         };
-        sessions.values().forEach(session -> send(session, message));
+        // Serialized once for all pages: a review can carry a long input or output.
+        TextMessage text = toText(message);
+        sessions.values().forEach(session -> send(session, text));
     }
 
-    private void send(WebSocketSession session, Object message) {
+    private void send(WebSocketSession session, ServerMessage message) {
+        send(session, toText(message));
+    }
+
+    /** Written for the interface, so the "type" property is there whatever the runtime class is. */
+    private TextMessage toText(ServerMessage message) {
+        return new TextMessage(jsonMapper.writerFor(ServerMessage.class).writeValueAsString(message));
+    }
+
+    private void send(WebSocketSession session, TextMessage message) {
         try {
-            session.sendMessage(new TextMessage(jsonMapper.writeValueAsString(message)));
+            session.sendMessage(message);
         } catch (SessionLimitExceededException e) {
             // The decorator drops every later send but leaves the session open, so the page would never
             // reconnect and never get a fresh snapshot. Closing it makes the page reconnect.
