@@ -38,6 +38,7 @@ import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.SessionLimitExceededException;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -123,6 +124,15 @@ public class ReviewWebSocketHandler extends TextWebSocketHandler {
     private void send(WebSocketSession session, Object message) {
         try {
             session.sendMessage(new TextMessage(jsonMapper.writeValueAsString(message)));
+        } catch (SessionLimitExceededException e) {
+            // The decorator drops every later send but leaves the session open, so the page would never
+            // reconnect and never get a fresh snapshot. Closing it makes the page reconnect.
+            log.warn("Closing slow WebSocket session {}: {}", session.getId(), e.getMessage());
+            try {
+                session.close(CloseStatus.SESSION_NOT_RELIABLE);
+            } catch (IOException ignored) {
+                // The session is being dropped anyway.
+            }
         } catch (IOException | IllegalStateException e) {
             log.debug("Cannot send to WebSocket session {}: {}", session.getId(), e.getMessage());
         }
