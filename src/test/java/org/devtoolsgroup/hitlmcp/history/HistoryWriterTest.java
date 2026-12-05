@@ -55,7 +55,7 @@ class HistoryWriterTest {
     private static HistoryRecord record(Status status, String denialReason, String input, String output,
                                         String updatedResult) {
         return new HistoryRecord("id-1", "sql", STARTED, FINISHED, status, denialReason, input, output,
-                updatedResult);
+                updatedResult, false, false);
     }
 
     private List<JsonNode> lines(Path file) throws Exception {
@@ -83,6 +83,25 @@ class HistoryWriterTest {
         assertThat(line.has("denialReason")).isFalse();
         assertThat(line.has("updatedResult")).isFalse();
         assertThat(line.has("updatedResultLength")).isFalse();
+        assertThat(line.has("inputApprovalSkipped")).isFalse();
+        assertThat(line.has("resultApprovalSkipped")).isFalse();
+    }
+
+    @Test
+    void skippedApprovalsAreWritten() throws Exception {
+        Path file = tempDir.resolve("history.jsonl");
+        HistoryWriter writer = writer(file, 100, 100);
+
+        writer.append(new HistoryRecord("id-1", "sql", STARTED, FINISHED, Status.COMPLETED, null, "in", "out", null,
+                true, false));
+        writer.append(new HistoryRecord("id-2", "sql", STARTED, FINISHED, Status.COMPLETED, null, "in", "out", null,
+                false, true));
+
+        List<JsonNode> lines = lines(file);
+        assertThat(lines.get(0).get("inputApprovalSkipped").asBoolean()).isTrue();
+        assertThat(lines.get(0).has("resultApprovalSkipped")).isFalse();
+        assertThat(lines.get(1).has("inputApprovalSkipped")).isFalse();
+        assertThat(lines.get(1).get("resultApprovalSkipped").asBoolean()).isTrue();
     }
 
     @Test

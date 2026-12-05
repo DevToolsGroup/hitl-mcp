@@ -67,6 +67,13 @@ public class HistoryWriter {
             line.put("updatedResult", truncate(record.updatedResult(), properties.outputMaxChars()));
             line.put("updatedResultLength", length(record.updatedResult()));
         }
+        // Written only when true, like the other optional values.
+        if (record.inputApprovalSkipped()) {
+            line.put("inputApprovalSkipped", true);
+        }
+        if (record.resultApprovalSkipped()) {
+            line.put("resultApprovalSkipped", true);
+        }
 
         Path file = properties.file();
         try {

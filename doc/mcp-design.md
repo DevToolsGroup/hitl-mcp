@@ -5,7 +5,8 @@
 This is a Java library for building MCP (Model Context Protocol) servers that an AI agent connects to over HTTP.
 An application adds the library as a dependency, implements its own tools,
 and the library publishes them over MCP.
-Its distinguishing feature is that a human reviews every tool invocation twice:
+Its distinguishing feature is that a human reviews every tool invocation twice,
+unless the tool skips an approval with `@SkipApproval`:
 
 1. **Before execution.**
    The user sees the tool name and the input arguments,
@@ -173,6 +174,18 @@ The decorator performs these steps for each invocation:
    Otherwise, return the real result to the agent.
 6. In every case, also after a denial or an error, remove the entry from the page
    and append a record to the history file.
+
+A `@Tool` method annotated with `@SkipApproval` skips step 2, step 4 and 5, or both:
+
+- `skipInputApproval` creates the entry directly in the `EXECUTING` phase and runs the tool at once.
+- `skipResultApproval` returns the result, or rethrows the error, as soon as the tool returns.
+- With both, no entry is created at all, so the call does not appear on the page.
+
+`ToolsConfig` reads the annotation when it wraps the tools,
+finding the methods and naming them the same way as Spring AI's `MethodToolCallbackProvider`.
+The application does not start if `@SkipApproval` is on a method without `@Tool`.
+Such tools are still wrapped, so the history records them and `UnreviewedToolsCheck` accepts them.
+The history marks each skipped approval with `inputApprovalSkipped` or `resultApprovalSkipped`.
 
 Blocking is done with a `CompletableFuture` per decision.
 Each MCP request runs on its own thread, so parallel invocations do not block each other.

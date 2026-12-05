@@ -104,6 +104,18 @@ class InterceptingToolCallbackTest {
         return callback(PREFIX);
     }
 
+    private InterceptingToolCallback callback(boolean skipInputApproval, boolean skipResultApproval) {
+        return new InterceptingToolCallback(delegate, registry, historyWriter, new ReviewProperties(PREFIX),
+                skipInputApproval, skipResultApproval);
+    }
+
+    private List<Phase> phases() {
+        return events.stream()
+                .filter(ReviewEvent.Updated.class::isInstance)
+                .map(event -> ((ReviewEvent.Updated) event).review().phase())
+                .toList();
+    }
+
     private HistoryRecord history() {
         ArgumentCaptor<HistoryRecord> captor = ArgumentCaptor.forClass(HistoryRecord.class);
         verify(historyWriter).append(captor.capture());
@@ -136,6 +148,8 @@ class InterceptingToolCallbackTest {
         assertThat(record.updatedResult()).isNull();
         assertThat(record.denialReason()).isNull();
         assertThat(record.finishedAt()).isAfterOrEqualTo(record.startedAt());
+        assertThat(record.inputApprovalSkipped()).isFalse();
+        assertThat(record.resultApprovalSkipped()).isFalse();
     }
 
     @Test
@@ -367,5 +381,116 @@ class InterceptingToolCallbackTest {
         verify(delegate, never()).call(anyString());
         assertThat(history().status()).isEqualTo(Status.CANCELLED);
         assertThat(registry.snapshot()).isEmpty();
+    }
+
+    @Test
+    void skippingBothApprovalsCallsTheToolWithoutReview() {
+        when(delegate.call(INPUT)).thenReturn("42");
+
+        assertThat(callback(true, true).call(INPUT)).isEqualTo("42");
+
+        assertThat(events).as("the call does not appear on the review page").isEmpty();
+        HistoryRecord record = history();
+        assertThat(record.id()).isNotBlank();
+        assertThat(record.tool()).isEqualTo("sql");
+        assertThat(record.status()).isEqualTo(Status.COMPLETED);
+        assertThat(record.input()).isEqualTo(INPUT);
+        assertThat(record.output()).isEqualTo("42");
+        assertThat(record.finishedAt()).isAfterOrEqualTo(record.startedAt());
+        assertThat(record.inputApprovalSkipped()).isTrue();
+        assertThat(record.resultApprovalSkipped()).isTrue();
+    }
+
+    @Test
+    void skippingBothApprovalsRethrowsToolFailure() {
+        IllegalStateException failure = new IllegalStateException("boom");
+        when(delegate.call(INPUT)).thenThrow(failure);
+
+        assertThatThrownBy(() -> callback(true, true).call(INPUT)).isSameAs(failure);
+
+        assertThat(events).isEmpty();
+        HistoryRecord record = history();
+        assertThat(record.status()).isEqualTo(Status.FAILED);
+        assertThat(record.output()).isEqualTo("boom");
+    }
+
+    @Test
+    void skippingBothApprovalsPassesToolContext() {
+        ToolContext context = new ToolContext(Map.of("user", "u1"));
+        when(delegate.call(INPUT, context)).thenReturn("with context");
+
+        assertThat(callback(true, true).call(INPUT, context)).isEqualTo("with context");
+    }
+
+    @Test
+    void skippingInputApprovalReviewsOnlyTheResult() {
+        when(delegate.call(INPUT)).thenReturn("42");
+        decisions.add(new OutputDecision(null, true, null, "43"));
+
+        assertThat(callback(true, false).call(INPUT)).isEqualTo(PREFIX + "43");
+
+        assertThat(phases()).containsExactly(Phase.EXECUTING, Phase.AWAITING_RESULT_APPROVAL);
+        assertThat(events.getLast()).isInstanceOf(ReviewEvent.Removed.class);
+        assertThat(registry.snapshot()).isEmpty();
+        HistoryRecord record = history();
+        assertThat(record.status()).isEqualTo(Status.COMPLETED);
+        assertThat(record.output()).isEqualTo("42");
+        assertThat(record.updatedResult()).isEqualTo("43");
+        assertThat(record.inputApprovalSkipped()).isTrue();
+        assertThat(record.resultApprovalSkipped()).isFalse();
+    }
+
+    @Test
+    void skippingInputApprovalStillLetsTheReviewerDenyTheResult() {
+        when(delegate.call(INPUT)).thenReturn("secret");
+        decisions.add(new OutputDecision(null, false, "no"));
+
+        assertThatThrownBy(() -> callback(true, false).call(INPUT))
+                .isInstanceOf(ReviewDeniedException.class)
+                .hasMessage("Result withheld by user. Reason: no");
+
+        assertThat(history().status()).isEqualTo(Status.RESULT_DENIED);
+    }
+
+    @Test
+    void skippingResultApprovalReturnsToolOutputAfterCallApproval() {
+        when(delegate.call(INPUT)).thenReturn("42");
+        decisions.add(new InputDecision(null, true, null));
+
+        assertThat(callback(false, true).call(INPUT)).isEqualTo("42");
+
+        assertThat(phases()).containsExactly(Phase.AWAITING_CALL_APPROVAL, Phase.EXECUTING);
+        assertThat(events.getLast()).isInstanceOf(ReviewEvent.Removed.class);
+        assertThat(registry.snapshot()).isEmpty();
+        HistoryRecord record = history();
+        assertThat(record.status()).isEqualTo(Status.COMPLETED);
+        assertThat(record.output()).isEqualTo("42");
+        assertThat(record.inputApprovalSkipped()).isFalse();
+        assertThat(record.resultApprovalSkipped()).isTrue();
+    }
+
+    @Test
+    void skippingResultApprovalRethrowsToolFailure() {
+        IllegalStateException failure = new IllegalStateException("boom");
+        when(delegate.call(INPUT)).thenThrow(failure);
+        decisions.add(new InputDecision(null, true, null));
+
+        assertThatThrownBy(() -> callback(false, true).call(INPUT)).isSameAs(failure);
+
+        HistoryRecord record = history();
+        assertThat(record.status()).isEqualTo(Status.FAILED);
+        assertThat(record.output()).isEqualTo("boom");
+    }
+
+    @Test
+    void skippingResultApprovalStillLetsTheReviewerDenyTheCall() {
+        decisions.add(new InputDecision(null, false, "no"));
+
+        assertThatThrownBy(() -> callback(false, true).call(INPUT))
+                .isInstanceOf(ReviewDeniedException.class)
+                .hasMessage("Invocation denied by user. Reason: no");
+
+        verify(delegate, never()).call(anyString());
+        assertThat(history().status()).isEqualTo(Status.CALL_DENIED);
     }
 }

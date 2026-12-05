@@ -33,7 +33,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a class whose Spring AI {@code @Tool} methods are published by the MCP server, each call reviewed by the user.
+ * Marks a class whose Spring AI {@code @Tool} methods are published by the MCP server, each call reviewed by the user,
+ * unless the method is annotated with {@link SkipApproval}.
  * {@code @Tool} methods of classes without this annotation are ignored.
  * <p>
  * The annotation is also a {@link Component}, so Spring Boot applications pick such classes up by component scan.

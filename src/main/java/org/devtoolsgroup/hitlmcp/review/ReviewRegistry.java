@@ -56,6 +56,18 @@ public class ReviewRegistry {
         return review;
     }
 
+    /**
+     * Registers a new invocation whose call needs no approval, already in the {@link Phase#EXECUTING} phase.
+     * Used when only the result is reviewed.
+     */
+    public ExecutingReview createExecuting(String tool, String input) {
+        ExecutingReview review = new InputReview(UUID.randomUUID().toString(), tool, input, Instant.now())
+                .toExecutingReview();
+        reviews.put(review.getId(), review);
+        publishUpdate(review);
+        return review;
+    }
+
     /** Blocks until the user decides whether the tool may be called. */
     public InputDecision awaitCallApproval(InputReview review) {
         return await(review.decision());

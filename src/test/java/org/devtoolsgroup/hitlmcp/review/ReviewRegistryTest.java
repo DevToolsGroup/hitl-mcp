@@ -66,6 +66,42 @@ class ReviewRegistryTest {
     }
 
     @Test
+    void createExecutingRegistersReviewInExecutingPhase() {
+        ExecutingReview review = registry.createExecuting("tool", "input");
+
+        assertThat(review.getId()).isNotBlank();
+        assertThat(review.getPhase()).isEqualTo(Phase.EXECUTING);
+        assertThat(registry.snapshot()).singleElement().satisfies(view -> {
+            assertThat(view.id()).isEqualTo(review.getId());
+            assertThat(view.tool()).isEqualTo("tool");
+            assertThat(view.input()).isEqualTo("input");
+            assertThat(view.phase()).isEqualTo(Phase.EXECUTING);
+        });
+        assertThat(events).singleElement().isInstanceOf(ReviewEvent.Updated.class);
+    }
+
+    @Test
+    void executingReviewCreatedDirectlyMovesToResultApproval() {
+        ExecutingReview review = registry.createExecuting("tool", "input");
+        CompletableFuture<OutputDecision> waiting =
+                CompletableFuture.supplyAsync(() -> registry.awaitResultApproval(review, "out", false));
+        while (registry.snapshot().getFirst().phase() != Phase.AWAITING_RESULT_APPROVAL) {
+            Thread.onSpinWait();
+        }
+
+        assertThat(registry.decide(new OutputDecision(review.getId(), true, null))).isTrue();
+
+        assertThat(waiting.join().approved()).isTrue();
+    }
+
+    @Test
+    void createExecutingRejectsCallDecisions() {
+        ExecutingReview review = registry.createExecuting("tool", "input");
+
+        assertThat(registry.decide(new InputDecision(review.getId(), true, null))).isFalse();
+    }
+
+    @Test
     void reviewsGetUniqueIds() {
         assertThat(registry.create("t", "a").getId()).isNotEqualTo(registry.create("t", "a").getId());
         assertThat(registry.snapshot()).hasSize(2);

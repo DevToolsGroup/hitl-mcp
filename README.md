@@ -1,7 +1,8 @@
 # HITL MCP Server
 
 HITL MCP Server is a Java library for building [MCP](https://modelcontextprotocol.io) servers
-where a human reviews every tool call and its result.
+where a human reviews every tool call and its result,
+except for tools the developer marks as trusted.
 HITL stands for "human in the loop".
 
 ## What is it?
@@ -25,6 +26,7 @@ The tools themselves know nothing about reviews.
 - **Denial reasons.** A short explanation can be sent to the agent along with a denial.
 - **Parallel calls.** Several calls can wait at once, and the reviewer decides on them in any order.
 - **Long texts.** Large inputs and results are paginated on the review page.
+- **Trusted tools.** A tool annotated with `@SkipApproval` runs or returns its result without waiting for the reviewer.
 - **History.** Every finished call is appended to a JSON Lines file, with its status, input and result.
 - **Two ways to start.** It works as a dependency of a Spring Boot application or from a plain `main` method.
 
@@ -64,6 +66,30 @@ Each call the agent makes now appears as a card on the page and waits for your d
 
 In a Spring Boot application you don't need the builder.
 Add the dependency, and the auto-configuration finds the `@HitlMcpTools` classes through component scan.
+
+## Skipping approval for trusted tools
+
+Some tools are safe enough that reviewing every call is only a burden, for example a read-only lookup.
+Annotate such a `@Tool` method with `@SkipApproval`:
+
+```java
+@Tool(name = "add", description = "Adds two numbers and returns the sum")
+@SkipApproval
+public double add(double a, double b) { ... }
+
+@Tool(name = "search", description = "Searches the documents")
+@SkipApproval(skipInputApproval = true, skipResultApproval = false)
+public String search(String query) { ... }
+```
+
+`skipInputApproval` runs the tool without asking the reviewer first,
+and `skipResultApproval` returns its result, or its error, to the agent without asking.
+Both are `true` by default.
+A call that skips both approvals does not appear on the review page.
+Every call is still written to the history, which marks the skipped approvals
+with `inputApprovalSkipped` and `resultApprovalSkipped`.
+On startup the server logs each tool that skips an approval.
+The annotation is set in code, so it cannot be changed without rebuilding the application.
 
 ## Connecting an AI agent
 
