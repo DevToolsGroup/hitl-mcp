@@ -212,9 +212,13 @@ Browser to server:
 
 | Type | Payload | Meaning |
 |---|---|---|
-| `decision` | `id`, `phase`, `approved`, `reason`, `updatedResult` | The user pressed an accept or deny button |
+| `decision` | `id`, `phase`, `approved`, `denialReason`, `updatedResult` | The user pressed an accept or deny button |
 
-`updatedResult` is used only in the `AWAITING_RESULT_APPROVAL` phase and only when the result is accepted.
+The server reads a `decision` message as a `Decision`: its `phase`, the phase the user was shown, selects the type.
+`AWAITING_CALL_APPROVAL` gives an `InputDecision`, `AWAITING_RESULT_APPROVAL` an `OutputDecision`.
+A decision in any other phase is ignored, since nothing can be decided while the tool runs.
+
+`updatedResult` is sent only in the `AWAITING_RESULT_APPROVAL` phase and is used only when the result is accepted.
 A missing or blank `updatedResult` means the real result goes back to the agent.
 
 A message from the browser, JSON-encoded, may be at most M characters long,

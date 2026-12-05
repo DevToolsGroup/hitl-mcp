@@ -24,18 +24,22 @@ SOFTWARE.
 
 package org.devtoolsgroup.hitlmcp.review;
 
+import lombok.With;
+
 /**
  * The user's answer to a tool result: whether it may be returned to the agent.
  *
+ * @param id            the id of the review this decision answers
  * @param approved      true if the user pressed Accept
  * @param denialReason  optional text entered by the user, sent to the agent on denial
  * @param updatedResult optional text entered by the user;
  *                      if present and the result is accepted, the agent receives it instead of the tool output
  */
-public record OutputDecision(boolean approved, String denialReason, String updatedResult) implements Decision {
+public record OutputDecision(@With String id, boolean approved, String denialReason, String updatedResult)
+        implements Decision {
 
-    public OutputDecision(boolean approved, String denialReason) {
-        this(approved, denialReason, null);
+    public OutputDecision(String id, boolean approved, String denialReason) {
+        this(id, approved, denialReason, null);
     }
 
     /** True if the user entered a replacement for the tool output. Blank text counts as no replacement. */

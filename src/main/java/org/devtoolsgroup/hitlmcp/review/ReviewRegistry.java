@@ -96,8 +96,8 @@ public class ReviewRegistry {
      *
      * @return false if the review does not exist or is not in the phase the decision answers any more
      */
-    public boolean decide(String id, Decision decision) {
-        Review review = reviews.get(id);
+    public boolean decide(Decision decision) {
+        Review review = reviews.get(decision.id());
         return switch (decision) {
             case InputDecision input -> review instanceof InputReview r && r.decision().complete(input);
             case OutputDecision output -> review instanceof OutputReview r && r.decision().complete(output);

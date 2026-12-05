@@ -24,11 +24,14 @@ SOFTWARE.
 
 package org.devtoolsgroup.hitlmcp.review;
 
+import lombok.With;
+
 /**
  * The user's answer to a tool call: whether the tool may be called.
  *
+ * @param id           the id of the review this decision answers
  * @param approved     true if the user pressed Accept
  * @param denialReason optional text entered by the user, sent to the agent on denial
  */
-public record InputDecision(boolean approved, String denialReason) implements Decision {
+public record InputDecision(@With String id, boolean approved, String denialReason) implements Decision {
 }

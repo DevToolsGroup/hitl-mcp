@@ -175,18 +175,18 @@ class ReviewWebSocketHandlerTest {
     void appliesResultDecisionWithUpdatedResult() {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_RESULT_APPROVAL","approved":true,
-                 "reason":"","updatedResult":"new text"}""");
+                 "denialReason":"","updatedResult":"new text"}""");
 
-        verify(registry).decide("r1", new OutputDecision(true, "", "new text"));
+        verify(registry).decide(new OutputDecision("r1", true, "", "new text"));
     }
 
     @Test
     void dropsUpdatedResultInCallPhase() {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_CALL_APPROVAL","approved":false,
-                 "reason":"no","updatedResult":"sneaky"}""");
+                 "denialReason":"no","updatedResult":"sneaky"}""");
 
-        verify(registry).decide("r1", new InputDecision(false, "no"));
+        verify(registry).decide(new InputDecision("r1", false, "no"));
     }
 
     @Test
@@ -194,7 +194,7 @@ class ReviewWebSocketHandlerTest {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_RESULT_APPROVAL","approved":true}""");
 
-        verify(registry).decide("r1", new OutputDecision(true, null, null));
+        verify(registry).decide(new OutputDecision("r1", true, null, null));
     }
 
     @Test
@@ -202,7 +202,7 @@ class ReviewWebSocketHandlerTest {
         receive("""
                 {"type":"decision","id":"r1","phase":"AWAITING_CALL_APPROVAL","approved":true,"extra":1}""");
 
-        verify(registry).decide("r1", new InputDecision(true, null));
+        verify(registry).decide(new InputDecision("r1", true, null));
     }
 
     @ParameterizedTest
@@ -211,6 +211,8 @@ class ReviewWebSocketHandlerTest {
             "{\"type\":\"other\",\"id\":\"r1\",\"phase\":\"AWAITING_CALL_APPROVAL\",\"approved\":true}",
             "{\"type\":\"decision\",\"phase\":\"AWAITING_CALL_APPROVAL\",\"approved\":true}",
             "{\"type\":\"decision\",\"id\":\"r1\",\"approved\":true}",
+            "{\"id\":\"r1\",\"phase\":\"AWAITING_CALL_APPROVAL\",\"approved\":true}",
+            "[]",
             "{\"type\":\"decision\",\"id\":\"r1\",\"phase\":\"NO_SUCH_PHASE\",\"approved\":true}",
             // Nothing can be decided while the tool runs.
             "{\"type\":\"decision\",\"id\":\"r1\",\"phase\":\"EXECUTING\",\"approved\":true}",
@@ -220,6 +222,6 @@ class ReviewWebSocketHandlerTest {
     void ignoresInvalidMessages(String payload) {
         assertThatCode(() -> receive(payload)).doesNotThrowAnyException();
 
-        verify(registry, never()).decide(any(), any());
+        verify(registry, never()).decide(any());
     }
 }

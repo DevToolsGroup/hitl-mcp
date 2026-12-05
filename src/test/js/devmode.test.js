@@ -140,7 +140,7 @@ describe('dev mode', () => {
         assert.equal(prefix, '[devmode] would send:');
         assert.deepEqual(JSON.parse(json), {
             type: 'decision', id: 'devmode-00000000-0000-0000-0000-000000000000',
-            phase: 'AWAITING_RESULT_APPROVAL', approved: true, reason: 'why', updatedResult: 'better',
+            phase: 'AWAITING_RESULT_APPROVAL', approved: true, denialReason: 'why', updatedResult: 'better',
         });
         assert.equal(JSON.parse(page.logs[1][1]).approved, false);
         assert.equal(card.dataset.phase, 'AWAITING_RESULT_APPROVAL');

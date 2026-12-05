@@ -34,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class OutputDecisionTest {
 
     @Test
-    void twoArgumentConstructorHasNoUpdatedResult() {
-        OutputDecision decision = new OutputDecision(true, "reason");
+    void constructorWithoutUpdatedResultHasNone() {
+        OutputDecision decision = new OutputDecision("id", true, "reason");
 
         assertThat(decision.updatedResult()).isNull();
         assertThat(decision.hasUpdatedResult()).isFalse();
@@ -45,12 +45,12 @@ class OutputDecisionTest {
     @NullAndEmptySource
     @ValueSource(strings = {" ", "\n\t "})
     void blankUpdatedResultDoesNotCount(String updatedResult) {
-        assertThat(new OutputDecision(true, null, updatedResult).hasUpdatedResult()).isFalse();
+        assertThat(new OutputDecision("id", true, null, updatedResult).hasUpdatedResult()).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"x", " x ", "{}"})
     void nonBlankUpdatedResultCounts(String updatedResult) {
-        assertThat(new OutputDecision(true, null, updatedResult).hasUpdatedResult()).isTrue();
+        assertThat(new OutputDecision("id", true, null, updatedResult).hasUpdatedResult()).isTrue();
     }
 }

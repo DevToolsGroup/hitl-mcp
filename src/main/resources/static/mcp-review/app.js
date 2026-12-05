@@ -176,14 +176,17 @@ function renderCard(card, phaseChanged) {
 }
 
 function decide(card, approved) {
+    const phase = card.review.phase;
     const message = JSON.stringify({
         type: 'decision',
         id: card.review.id,
-        phase: card.review.phase,
+        phase,
         approved,
-        reason: card.el.querySelector('.reason').value,
-        // The server uses it only in the AWAITING_RESULT_APPROVAL phase; blank means "keep the tool's result".
-        updatedResult: card.el.querySelector('.updated-result').value,
+        denialReason: card.el.querySelector('.reason').value,
+        // Only a result can be replaced; blank means "keep the tool's result".
+        ...(phase === 'AWAITING_RESULT_APPROVAL'
+            ? { updatedResult: card.el.querySelector('.updated-result').value }
+            : {}),
     });
     if (DEV_MODE) {
         // No server: show what would be sent and leave the card as it is.

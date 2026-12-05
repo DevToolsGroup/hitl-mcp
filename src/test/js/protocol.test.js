@@ -291,7 +291,7 @@ describe('decisions', () => {
         card.querySelector('.accept').click();
 
         assert.deepEqual(page.socket.sent, [{
-            type: 'decision', id: 'x', phase: 'AWAITING_CALL_APPROVAL', approved: true, reason: '', updatedResult: '',
+            type: 'decision', id: 'x', phase: 'AWAITING_CALL_APPROVAL', approved: true, denialReason: '',
         }]);
         assert.equal(card.querySelector('.accept').disabled, true);
         assert.equal(card.querySelector('.deny').disabled, true);
@@ -317,7 +317,7 @@ describe('decisions', () => {
         card.querySelector('.deny').click();
 
         assert.equal(page.socket.sent[0].approved, false);
-        assert.equal(page.socket.sent[0].reason, 'too risky');
+        assert.equal(page.socket.sent[0].denialReason, 'too risky');
     });
 
     it('accepting a result sends the updated result', () => {
@@ -330,7 +330,7 @@ describe('decisions', () => {
 
         assert.deepEqual(page.socket.sent, [{
             type: 'decision', id: 'x', phase: 'AWAITING_RESULT_APPROVAL', approved: true,
-            reason: '', updatedResult: 'line 1\nline 2',
+            denialReason: '', updatedResult: 'line 1\nline 2',
         }]);
     });
 

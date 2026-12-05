@@ -25,9 +25,6 @@ SOFTWARE.
 package org.devtoolsgroup.hitlmcp.web;
 
 import org.devtoolsgroup.hitlmcp.review.Decision;
-import org.devtoolsgroup.hitlmcp.review.InputDecision;
-import org.devtoolsgroup.hitlmcp.review.OutputDecision;
-import org.devtoolsgroup.hitlmcp.review.Phase;
 import org.devtoolsgroup.hitlmcp.review.ReviewEvent;
 import org.devtoolsgroup.hitlmcp.review.ReviewRegistry;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +38,7 @@ import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorato
 import org.springframework.web.socket.handler.SessionLimitExceededException;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -64,10 +62,6 @@ public class ReviewWebSocketHandler extends TextWebSocketHandler {
     private final UiProperties uiProperties;
     private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
 
-    record DecisionMessage(String type, String id, Phase phase, boolean approved, String reason,
-                           String updatedResult) {
-    }
-
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         // A decision with a long updated result is a big message. Above the limit the container closes the
@@ -89,23 +83,22 @@ public class ReviewWebSocketHandler extends TextWebSocketHandler {
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
         try {
-            DecisionMessage msg = jsonMapper.readValue(message.getPayload(), DecisionMessage.class);
-            if (!"decision".equals(msg.type()) || msg.id() == null || msg.phase() == null) {
+            JsonNode node = jsonMapper.readTree(message.getPayload());
+            if (!"decision".equals(node.path("type").asString(null))) {
                 log.warn("Ignoring unexpected message: {}", message.getPayload());
                 return;
             }
-            // The output can only be replaced when reviewing a result; there is no output before the call.
-            Decision decision = switch (msg.phase()) {
-                case AWAITING_CALL_APPROVAL -> new InputDecision(msg.approved(), msg.reason());
-                case AWAITING_RESULT_APPROVAL -> new OutputDecision(msg.approved(), msg.reason(), msg.updatedResult());
-                case EXECUTING -> null;
-            };
-            if (decision == null) {
-                log.debug("Decision for {} in phase {} ignored (nothing to decide)", msg.id(), msg.phase());
+            // The "phase" property selects the type of decision; "type" is ignored as an unknown property.
+            // An EXECUTING phase or a missing one is no type of decision: nothing can be decided while the tool runs.
+            Decision decision = jsonMapper.treeToValue(node, Decision.class);
+            if (decision.id() == null) {
+                log.warn("Ignoring decision without id: {}", message.getPayload());
                 return;
             }
-            if (!registry.decide(msg.id(), decision)) {
-                log.debug("Decision for {} in phase {} ignored (already decided or gone)", msg.id(), msg.phase());
+            if (!registry.decide(decision)) {
+                // Not the whole decision: an updated result can be long.
+                log.debug("{} for {} ignored (already decided or gone)",
+                        decision.getClass().getSimpleName(), decision.id());
             }
         } catch (JacksonException e) {
             log.warn("Ignoring malformed message: {}", message.getPayload());

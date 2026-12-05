@@ -24,9 +24,26 @@ SOFTWARE.
 
 package org.devtoolsgroup.hitlmcp.review;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
 /**
- * The user's answer to a review. Each type answers one phase, and the types share nothing:
+ * The user's answer to a review. Each type answers one phase:
  * an {@link InputDecision} answers an {@link InputReview}, an {@link OutputDecision} answers an {@link OutputReview}.
+ * <p>
+ * The browser sends a decision as JSON; its {@code phase} property, the phase the user was shown, selects the type.
+ * The type names must match the {@link Phase} names.
  */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "phase")
+@JsonSubTypes({
+        @JsonSubTypes.Type(value = InputDecision.class, name = "AWAITING_CALL_APPROVAL"),
+        @JsonSubTypes.Type(value = OutputDecision.class, name = "AWAITING_RESULT_APPROVAL"),
+})
 public sealed interface Decision permits InputDecision, OutputDecision {
+
+    /** The id of the review this decision answers. */
+    String id();
+
+    /** A copy of this decision answering the review with the given id. */
+    Decision withId(String id);
 }
